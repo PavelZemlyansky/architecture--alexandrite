@@ -1,0 +1,75 @@
+@startuml
+participant "MES_frontend" as f
+participant "MES_API" as a
+participant "MES_Redis" as r
+participant "MES_DB" as d
+participant "Cache_worker" as w
+
+
+==Получение списка заказов==
+
+activate f
+f->a:get_orders(GET)
+activate a
+a->r: get orders
+activate r
+r->r: search orders
+r->a: orders list
+deactivate r
+a->f: response(orders list)
+deactivate a
+deactivate f
+==Обновление статуса заказа==
+
+f->a: update_order(POST)
+activate f
+activate a
+a->d: update order
+activate d
+d->d:update db
+d->a: ok
+deactivate d
+a->f: response(200 ok)
+deactivate a
+deactivate f
+
+
+
+==Инвалидация/прогрев кэша==
+loop every minute
+w->r: healthcheck
+activate w
+activate r
+r->w: status, restart_counter
+deactivate r
+alt счетчик рестартов обновился
+w->d: get all orders
+activate d
+d->d:search_orders
+d->w: all orders
+deactivate d
+w->r: set all orders
+activate r
+r->r: set all orders
+r->w: ok
+deactivate r
+else счетчик рестартов не обновился
+w->d: get changes
+activate d
+d->d:search_orders
+d->w: changes
+deactivate d
+w->r: set changes
+activate r
+r->r: set changes
+r->w: ok
+deactivate r
+else кэш недоступен
+note over w: do nothing
+deactivate w
+end
+end
+
+
+
+@enduml
